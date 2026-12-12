@@ -173,6 +173,10 @@ const confirmNoBtn = document.getElementById("confirm-no-btn");
 const introBugActionsEl = document.getElementById("intro-bug-actions");
 const bugGoYesBtn = document.getElementById("bug-go-yes-btn");
 const bugStayStuckBtn = document.getElementById("bug-stay-stuck-btn");
+const introStuckActionsEl = document.getElementById("intro-stuck-actions");
+const stuckAcceptBtn = document.getElementById("stuck-accept-btn");
+const stuckRejectBtn = document.getElementById("stuck-reject-btn");
+const stuckRejectSlot = document.getElementById("stuck-reject-slot");
 const introRevealEl = document.getElementById("intro-reveal");
 const introRevealImgEl = document.getElementById("intro-reveal-img");
 const introRevealNoteEl = document.getElementById("intro-reveal-note");
@@ -188,6 +192,27 @@ let introAnimTimer = null;
 let aboveAnimTimer = null;
 let typewriterTimer = null;
 let bugWaitTimer = null;
+let stuckTimer = null;
+let stuckRejectTaps = 0;
+
+// "rechazar" encoge y huye: nivel 1 (1.er toque) y nivel 2 (2.º toque); al 3.º desaparece
+const STUCK_ROAM_LEVELS = {
+  1: { scale: 0.7, speed: 85 },
+  2: { scale: 0.45, speed: 190 }
+};
+const stuckRoam = {
+  active: false,
+  raf: null,
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  w: 0,
+  h: 0,
+  scale: 1,
+  targetScale: 1,
+  last: 0
+};
 let onIntroFinishedCallback = null;
 
 introStageEl.dataset.step = "idle";
@@ -205,6 +230,9 @@ function clearIntroTimers() {
   clearTimeout(typewriterTimer);
   typewriterTimer = null;
   clearBugWaitTimer();
+  clearTimeout(stuckTimer);
+  stuckTimer = null;
+  resetStuckUi();
   stopTalkAudio();
 }
 
@@ -337,7 +365,11 @@ function startGreetingSequence() {
   });
 }
 
-function runSpeakingDialogue(text, nextState, { charMs = 52, showChoices = false, useAboveAnim = false, onTyped = null } = {}) {
+function runSpeakingDialogue(
+  text,
+  nextState,
+  { charMs = 52, showChoices = false, useAboveAnim = false, onTyped = null, keepStuckActions = false } = {}
+) {
   introDialogueNextEl.classList.remove("is-waiting");
   introChoicesEl.hidden = true;
   introDecisionEl.hidden = true;
@@ -345,6 +377,7 @@ function runSpeakingDialogue(text, nextState, { charMs = 52, showChoices = false
   introConfirmEl.hidden = true;
   if (introConfirmActionsEl) introConfirmActionsEl.hidden = true;
   if (introBugActionsEl) introBugActionsEl.hidden = true;
+  if (!keepStuckActions) resetStuckUi();
   startTalkAudio();
 
   if (useAboveAnim) {
@@ -670,6 +703,188 @@ function triggerUnexpectedBugDialogue() {
   );
 }
 
+/* =========================================================
+   tras quedar atascada: diálogos, aceptar / rechazar y botón que huye
+   ========================================================= */
+function stopStuckRoam() {
+  stuckRoam.active = false;
+  if (stuckRoam.raf) {
+    cancelAnimationFrame(stuckRoam.raf);
+    stuckRoam.raf = null;
+  }
+}
+
+function restoreStuckRejectButton() {
+  stopStuckRoam();
+  stuckRejectBtn.classList.remove("is-roaming");
+  stuckRejectBtn.style.cssText = "";
+  stuckRejectSlot.style.height = "";
+  if (stuckRejectBtn.parentNode !== stuckRejectSlot) {
+    stuckRejectSlot.appendChild(stuckRejectBtn);
+  }
+}
+
+function resetStuckUi() {
+  restoreStuckRejectButton();
+  stuckRejectBtn.hidden = false;
+  stuckRejectSlot.hidden = false;
+  stuckRejectTaps = 0;
+  if (introStuckActionsEl) introStuckActionsEl.hidden = true;
+}
+
+function scheduleStuckFollowUp() {
+  clearTimeout(stuckTimer);
+  stuckTimer = setTimeout(() => {
+    stuckTimer = null;
+    if (introState !== "stuck-forever") return;
+
+    introState = "stuck-followup";
+    introStageEl.dataset.step = "stuck-followup";
+
+    runSpeakingDialogue("bien, ya lo pensaste bien?", "stuck-followup-wait", {
+      charMs: 48,
+      useAboveAnim: true,
+      onTyped: () => {
+        stuckTimer = setTimeout(() => {
+          stuckTimer = null;
+          if (introState !== "stuck-followup-wait") return;
+
+          runSpeakingDialogue("puedes volver y decir que sí", "wait-stuck-choice", {
+            charMs: 48,
+            useAboveAnim: true,
+            onTyped: showStuckChoices
+          });
+        }, 1300);
+      }
+    });
+  }, 3000);
+}
+
+function showStuckChoices() {
+  introDialogueNextEl.classList.remove("is-waiting");
+  restoreStuckRejectButton();
+  stuckRejectBtn.hidden = false;
+  stuckRejectSlot.hidden = false;
+  stuckRejectTaps = 0;
+  introStuckActionsEl.hidden = false;
+}
+
+function setStuckRoamLevel(level) {
+  const cfg = STUCK_ROAM_LEVELS[level];
+  if (!cfg) return;
+  stuckRoam.targetScale = cfg.scale;
+
+  const mag = Math.hypot(stuckRoam.vx, stuckRoam.vy);
+  let ux;
+  let uy;
+  if (mag > 0) {
+    ux = stuckRoam.vx / mag;
+    uy = stuckRoam.vy / mag;
+  } else {
+    const angle = Math.random() * Math.PI * 2;
+    ux = Math.cos(angle);
+    uy = Math.sin(angle);
+  }
+  stuckRoam.vx = ux * cfg.speed;
+  stuckRoam.vy = uy * cfg.speed;
+}
+
+function applyStuckRoamTransform() {
+  stuckRejectBtn.style.transform =
+    `translate3d(${stuckRoam.x}px, ${stuckRoam.y}px, 0) scale(${stuckRoam.scale})`;
+}
+
+function stuckRoamStep(now) {
+  if (!stuckRoam.active) return;
+  const dt = Math.min((now - stuckRoam.last) / 1000, 0.05);
+  stuckRoam.last = now;
+
+  stuckRoam.scale += (stuckRoam.targetScale - stuckRoam.scale) * Math.min(1, dt * 10);
+
+  const sw = stuckRoam.w * stuckRoam.scale;
+  const sh = stuckRoam.h * stuckRoam.scale;
+  const maxX = Math.max(0, introStageEl.clientWidth - sw);
+  const maxY = Math.max(0, introStageEl.clientHeight - sh);
+
+  stuckRoam.x += stuckRoam.vx * dt;
+  stuckRoam.y += stuckRoam.vy * dt;
+
+  if (stuckRoam.x < 0) {
+    stuckRoam.x = 0;
+    stuckRoam.vx = Math.abs(stuckRoam.vx);
+  } else if (stuckRoam.x > maxX) {
+    stuckRoam.x = maxX;
+    stuckRoam.vx = -Math.abs(stuckRoam.vx);
+  }
+
+  if (stuckRoam.y < 0) {
+    stuckRoam.y = 0;
+    stuckRoam.vy = Math.abs(stuckRoam.vy);
+  } else if (stuckRoam.y > maxY) {
+    stuckRoam.y = maxY;
+    stuckRoam.vy = -Math.abs(stuckRoam.vy);
+  }
+
+  applyStuckRoamTransform();
+  stuckRoam.raf = requestAnimationFrame(stuckRoamStep);
+}
+
+function startStuckRoam() {
+  const btnRect = stuckRejectBtn.getBoundingClientRect();
+  const stageRect = introStageEl.getBoundingClientRect();
+
+  stuckRoam.w = stuckRejectBtn.offsetWidth;
+  stuckRoam.h = stuckRejectBtn.offsetHeight;
+  stuckRoam.x = btnRect.left - stageRect.left - introStageEl.clientLeft;
+  stuckRoam.y = btnRect.top - stageRect.top - introStageEl.clientTop;
+  stuckRoam.scale = 1;
+  stuckRoam.vx = 0;
+  stuckRoam.vy = 0;
+
+  // el hueco del botón se conserva para que "aceptar" no se mueva
+  stuckRejectSlot.style.height = `${stuckRoam.h}px`;
+  stuckRejectBtn.style.width = `${stuckRoam.w}px`;
+  stuckRejectBtn.style.height = `${stuckRoam.h}px`;
+  stuckRejectBtn.classList.add("is-roaming");
+  introStageEl.appendChild(stuckRejectBtn);
+
+  setStuckRoamLevel(1);
+  applyStuckRoamTransform();
+
+  stuckRoam.active = true;
+  stuckRoam.last = performance.now();
+  stuckRoam.raf = requestAnimationFrame(stuckRoamStep);
+}
+
+function handleStuckAccept() {
+  if (introStuckActionsEl.hidden) return;
+  clearIntroTimers(); // detiene el botón que huye y oculta aceptar / rechazar
+  selectedAnswer = "yes";
+  visitedAnswers.add("yes");
+  showProsConsPanel("yes");
+}
+
+function handleStuckReject() {
+  if (introStuckActionsEl.hidden || stuckRejectBtn.hidden) return;
+  stuckRejectTaps += 1;
+
+  if (stuckRejectTaps === 1) {
+    startStuckRoam();
+    runSpeakingDialogue("nomame", "wait-stuck-choice", {
+      charMs: 48,
+      useAboveAnim: true,
+      keepStuckActions: true,
+      onTyped: () => introDialogueNextEl.classList.remove("is-waiting")
+    });
+  } else if (stuckRejectTaps === 2) {
+    setStuckRoamLevel(2);
+  } else {
+    restoreStuckRejectButton();
+    stuckRejectBtn.hidden = true;
+    stuckRejectSlot.hidden = true;
+  }
+}
+
 function handleDecisionAnswer(answer) {
   if (introState !== "wait-decision") return;
   selectedAnswer = answer;
@@ -907,6 +1122,7 @@ if (bugStayStuckBtn) {
         useAboveAnim: true,
         onTyped: () => {
           introDialogueNextEl.classList.remove("is-waiting");
+          scheduleStuckFollowUp();
         }
       }
     );
@@ -917,10 +1133,28 @@ if (bugStayStuckBtn) {
   });
 }
 
+stuckAcceptBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  startBgMusic();
+  handleStuckAccept();
+});
+
+stuckRejectBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  startBgMusic();
+  handleStuckReject();
+});
+
+[stuckAcceptBtn, stuckRejectBtn].forEach((btn) => {
+  btn.addEventListener("click", (e) => e.stopPropagation());
+});
+
 introStageEl.addEventListener("pointerdown", (e) => {
   if (
     e.target.closest(
-      ".intro-choice-btn, .intro-decision-btn, .pros-cons-btn, .pros-cons-back-btn, .pros-cons-accept-btn, .intro-confirm-btn, .intro-minigame, .bug-action-btn"
+      ".intro-choice-btn, .intro-decision-btn, .pros-cons-btn, .pros-cons-back-btn, .pros-cons-accept-btn, .intro-confirm-btn, .intro-minigame, .bug-action-btn, .stuck-btn"
     )
   ) {
     return;

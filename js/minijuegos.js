@@ -6,6 +6,12 @@
   const canvasEl = document.getElementById("paddle-canvas");
   const scoreEl = document.getElementById("paddle-score");
   const hintEl = document.getElementById("paddle-hint");
+  const targetEl = document.getElementById("paddle-target");
+  const slotsEl = document.getElementById("minigame-slots");
+  const playEl = document.getElementById("minigame-play");
+  const playHostEl = document.getElementById("minigame-play-host");
+  const slotPaddleBtn = document.getElementById("slot-paddle");
+  const backBtn = document.getElementById("minigame-back");
 
   if (!containerEl || !canvasEl) return;
 
@@ -20,6 +26,14 @@
   let onScoreChangeCallback = null;
   let onBallEscapedCallback = null;
   let ballEscapedNotified = false;
+  let isGameOver = false;
+  let baseSpeed = 130;
+  let onGameOverCallback = null;
+
+  // Dificultad: la velocidad sube un 7% por cada toque, hasta 2.6 veces la inicial
+  const SPEED_STEP = 0.07;
+  const MAX_SPEED_FACTOR = 2.6;
+  const speedForScore = (s) => baseSpeed * Math.min(1 + s * SPEED_STEP, MAX_SPEED_FACTOR);
 
   let width = 200;
   let height = 140;
@@ -59,6 +73,7 @@
     score = 0;
     wallsCollisionEnabled = true;
     ballEscapedNotified = false;
+    isGameOver = false;
     isPointerDown = false;
 
     if (scoreEl) scoreEl.textContent = "0";
@@ -70,7 +85,7 @@
     ball.y = Math.min(34, height * 0.28);
 
     const dirX = Math.random() < 0.5 ? -1 : 1;
-    const baseSpeed = Math.max(110, Math.min(165, Math.min(width, height) * 0.92));
+    baseSpeed = Math.max(110, Math.min(165, Math.min(width, height) * 0.92));
     ball.vx = dirX * baseSpeed * 0.85;
     ball.vy = baseSpeed;
   }
@@ -88,6 +103,10 @@
   function handlePointerDown(e) {
     e.preventDefault();
     e.stopPropagation();
+    if (isGameOver) {
+      restartPaddleMinigame();
+      return;
+    }
     isPointerDown = true;
     if (canvasEl.setPointerCapture && e.pointerId !== undefined) {
       try {
@@ -134,10 +153,6 @@
         ball.vy = Math.abs(ball.vy);
       }
 
-      if (ball.y + ball.r > height) {
-        ball.y = height - ball.r;
-        ball.vy = -Math.abs(ball.vy);
-      }
     }
 
     // Colisión con la barra (solo cuando la pelota va hacia abajo)
@@ -151,15 +166,23 @@
       ball.y = paddle.y - ball.r;
       const hitOffset = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
       const clampedOffset = Math.max(-1, Math.min(1, hitOffset));
-      const speed = Math.min(240, Math.hypot(ball.vx, ball.vy) * 1.03);
       const bounceAngle = clampedOffset * 0.85; // radianes desde la vertical
 
-      ball.vx = Math.sin(bounceAngle) * speed;
-      ball.vy = -Math.max(70, Math.cos(bounceAngle) * speed);
-
       score += 1;
+      const speed = speedForScore(score);
+
+      ball.vx = Math.sin(bounceAngle) * speed;
+      ball.vy = -Math.max(baseSpeed * 0.6, Math.cos(bounceAngle) * speed);
+
       if (scoreEl) scoreEl.textContent = String(score);
       if (onScoreChangeCallback) onScoreChangeCallback(score);
+    }
+
+    // Perder: la pelota se escapa por abajo (solo con las paredes activas;
+    // con paredes desactivadas se mantiene el "bug" de la intro)
+    if (wallsCollisionEnabled && !isGameOver && ball.y - ball.r > height) {
+      handleGameOver();
+      return;
     }
 
     // Si las paredes están desactivadas y la pelota sale del área, notificar una vez
@@ -182,7 +205,11 @@
     // Barra controlada por el dedo
     ctx.fillStyle = "#133852";
     ctx.beginPath();
-    ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 4);
+    if (ctx.roundRect) {
+      ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 4);
+    } else {
+      ctx.rect(paddle.x, paddle.y, paddle.w, paddle.h);
+    }
     ctx.fill();
 
     // Pelota rebotando
@@ -190,6 +217,28 @@
     ctx.beginPath();
     ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isGameOver) {
+      ctx.fillStyle = "rgba(19, 56, 82, 0.82)";
+      ctx.font = "700 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("¡Perdiste!", width / 2, height / 2 - 8);
+      ctx.font = "600 12px sans-serif";
+      ctx.fillText("Toca para reintentar", width / 2, height / 2 + 14);
+    }
+  }
+
+  function handleGameOver() {
+    isGameOver = true;
+    isRunning = false;
+    isPointerDown = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (hintEl) hintEl.textContent = "¡Perdiste! Toca para reintentar";
+    drawScene();
+    if (onGameOverCallback) onGameOverCallback(score);
   }
 
   function loop(now) {
@@ -198,22 +247,35 @@
     lastNow = now;
 
     stepPhysics(dt);
+    if (!isRunning) return; // terminó la partida dentro de stepPhysics
     drawScene();
 
     rafId = requestAnimationFrame(loop);
   }
 
-  function startPaddleMinigame({ onScoreChange = null, onBallEscaped = null } = {}) {
+  function restartPaddleMinigame() {
     stopPaddleMinigame();
-    onScoreChangeCallback = onScoreChange;
-    onBallEscapedCallback = onBallEscaped;
-    containerEl.hidden = false;
-
     resetGameState();
     isRunning = true;
     lastNow = performance.now();
     drawScene();
     rafId = requestAnimationFrame(loop);
+  }
+
+  function startPaddleMinigame({
+    onScoreChange = null,
+    onBallEscaped = null,
+    onGameOver = null,
+    showTarget = true
+  } = {}) {
+    stopPaddleMinigame();
+    onScoreChangeCallback = onScoreChange;
+    onBallEscapedCallback = onBallEscaped;
+    onGameOverCallback = onGameOver;
+    if (targetEl) targetEl.hidden = !showTarget;
+    containerEl.hidden = false;
+
+    restartPaddleMinigame();
   }
 
   function stopPaddleMinigame() {
@@ -230,6 +292,24 @@
     containerEl.hidden = true;
   }
 
+  // --- Integración con el menú de la estatua ---
+  function showMenuList() {
+    hidePaddleMinigame();
+    if (playEl) playEl.hidden = true;
+    if (slotsEl) slotsEl.hidden = false;
+  }
+
+  function playPaddleFromMenu() {
+    if (!playEl || !playHostEl) return;
+    if (slotsEl) slotsEl.hidden = true;
+    playEl.hidden = false;
+    playHostEl.appendChild(containerEl); // el minijuego se muestra dentro del menú
+    startPaddleMinigame({ showTarget: false });
+  }
+
+  if (slotPaddleBtn) slotPaddleBtn.addEventListener("click", playPaddleFromMenu);
+  if (backBtn) backBtn.addEventListener("click", showMenuList);
+
   canvasEl.addEventListener("pointerdown", handlePointerDown);
   window.addEventListener("pointermove", handlePointerMove);
   window.addEventListener("pointerup", handlePointerUp);
@@ -242,6 +322,7 @@
     hidePaddleMinigame,
     setWallsCollisionEnabled,
     syncCanvasSize,
+    showMenuList,
     getScore: () => score
   };
 })();

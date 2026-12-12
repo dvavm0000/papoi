@@ -12,33 +12,17 @@ const FLOORS = {
   2: `${FLOOR_PATH}/suelo1.png`
 };
 
-const DOOR_TILE = 9;
-
-function createFloor01Matrix(doorRow, doorCol) {
+function createFloor01Matrix() {
   return Array.from({ length: GRID_SIZE }, (_, r) =>
-    Array.from({ length: GRID_SIZE }, (__, c) => {
-      if (r === doorRow && c === doorCol) return DOOR_TILE;
-      return (r + c) % 2 === 0 ? 0 : 1;
-    })
+    Array.from({ length: GRID_SIZE }, (__, c) => ((r + c) % 2 === 0 ? 0 : 1))
   );
 }
 
 const ROOMS = {
   sala0: {
-    label: "Sala 1 · Suelo 0 y 1 (9×9)",
     defaultFloorId: 0,
-    matrix: createFloor01Matrix(0, 4),
+    matrix: createFloor01Matrix(),
     spawn: { col: 4, row: 6 },
-    doors: [
-      {
-        col: 4,
-        row: 0,
-        arrow: "↑",
-        toRoom: "sala1",
-        toCol: 4,
-        toRow: 7
-      }
-    ],
     props: [
       {
         id: "estatua-minijuegos",
@@ -55,44 +39,17 @@ const ROOMS = {
       { col: 1, row: 6, w: 1, h: 1, sprite: BUSH_SPRITE, solid: true },
       { col: 7, row: 6, w: 1, h: 1, sprite: BUSH_SPRITE, solid: true }
     ]
-  },
-  sala1: {
-    label: "Sala 2 · Suelo 1 (9×9)",
-    defaultFloorId: 2,
-    matrix: Array.from({ length: GRID_SIZE }, (_, r) =>
-      Array.from({ length: GRID_SIZE }, (__, c) => (r === 8 && c === 4 ? DOOR_TILE : 2))
-    ),
-    spawn: { col: 4, row: 7 },
-    doors: [
-      {
-        col: 4,
-        row: 8,
-        arrow: "↓",
-        toRoom: "sala0",
-        toCol: 4,
-        toRow: 1
-      }
-    ],
-    props: [
-      { col: 1, row: 4, w: 1, h: 1, sprite: BUSH_SPRITE, solid: true },
-      { col: 7, row: 4, w: 1, h: 1, sprite: BUSH_SPRITE, solid: true }
-    ]
   }
 };
 
 const roomGrid = document.getElementById("room-grid");
 const roomPropsEl = document.getElementById("room-props");
-const roomLabel = document.getElementById("room-label");
-const doorMarker = document.getElementById("door-marker");
-const doorArrowEl = doorMarker.querySelector(".door-arrow");
-const roomFade = document.getElementById("room-fade");
 const minigameModal = document.getElementById("minigame-modal");
 const minigameCloseBtn = document.getElementById("minigame-close");
 
 let currentRoomId = "sala0";
 let tileSize = 20;
 let actorSize = 28;
-let isTransitioning = false;
 let isMinigameMenuOpen = false;
 let revealTimers = [];
 let solidColliders = [];
@@ -172,7 +129,6 @@ function renderRoom(roomId, shouldAnimate = true) {
   if (!room) return;
 
   currentRoomId = roomId;
-  roomLabel.textContent = room.label;
   roomGrid.innerHTML = "";
 
   const defaultFloorUrl = FLOORS[room.defaultFloorId] || FLOORS[0];
@@ -184,13 +140,8 @@ function renderRoom(roomId, shouldAnimate = true) {
       const cell = document.createElement("div");
       cell.className = "room-cell";
 
-      if (cellVal === DOOR_TILE) {
-        cell.classList.add("is-door");
-        cell.style.backgroundImage = `url("${defaultFloorUrl}")`;
-      } else {
-        const floorUrl = FLOORS[cellVal] ?? defaultFloorUrl;
-        cell.style.backgroundImage = `url("${floorUrl}")`;
-      }
+      const floorUrl = FLOORS[cellVal] ?? defaultFloorUrl;
+      cell.style.backgroundImage = `url("${floorUrl}")`;
 
       roomGrid.appendChild(cell);
       renderedCells.push({ el: cell, r, c });
@@ -204,16 +155,6 @@ function renderRoom(roomId, shouldAnimate = true) {
   } else {
     clearRevealTimers();
     renderedCells.forEach(({ el }) => el.classList.add("is-revealed"));
-  }
-
-  const mainDoor = room.doors[0];
-  if (mainDoor) {
-    doorArrowEl.textContent = mainDoor.arrow || "↓";
-    doorMarker.style.setProperty("--dx", `${mainDoor.col * tileSize}px`);
-    doorMarker.style.setProperty("--dy", `${mainDoor.row * tileSize}px`);
-    doorMarker.classList.add("is-visible");
-  } else {
-    doorMarker.classList.remove("is-visible");
   }
 }
 
@@ -237,6 +178,7 @@ function collidesWithSolids(nx, ny, currentActorSize) {
 function openMinigameMenu(onOpen) {
   if (isMinigameMenuOpen) return;
   isMinigameMenuOpen = true;
+  if (window.MinijuegosModule) window.MinijuegosModule.showMenuList();
   minigameModal.hidden = false;
   if (onOpen) onOpen();
 }
@@ -244,27 +186,9 @@ function openMinigameMenu(onOpen) {
 function closeMinigameMenu(onClose) {
   if (!isMinigameMenuOpen) return;
   isMinigameMenuOpen = false;
+  if (window.MinijuegosModule) window.MinijuegosModule.showMenuList();
   minigameModal.hidden = true;
   if (onClose) onClose();
-}
-
-function enterRoomWithFade(door, onBeforeSwitch, onAfterSwitch) {
-  if (!door || isTransitioning) return;
-  isTransitioning = true;
-  if (onBeforeSwitch) onBeforeSwitch();
-
-  roomFade.classList.add("is-fading");
-
-  setTimeout(() => {
-    renderRoom(door.toRoom, true);
-    if (onAfterSwitch) onAfterSwitch(door);
-
-    setTimeout(() => {
-      roomFade.classList.remove("is-fading");
-      isTransitioning = false;
-      if (onAfterSwitch) onAfterSwitch(door, true);
-    }, 120);
-  }, 240);
 }
 
 window.EscenarioModule = {
@@ -277,11 +201,10 @@ window.EscenarioModule = {
   minigameCloseBtn,
   getCurrentRoomId: () => currentRoomId,
   getMetrics: () => ({ tileSize, actorSize }),
-  isBlocked: () => isTransitioning || isMinigameMenuOpen,
+  isBlocked: () => isMinigameMenuOpen,
   computeBoardMetrics,
   renderRoom,
   collidesWithSolids,
   openMinigameMenu,
-  closeMinigameMenu,
-  enterRoomWithFade
+  closeMinigameMenu
 };

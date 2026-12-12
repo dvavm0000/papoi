@@ -20,8 +20,7 @@ const WALK_FRAMES = {
 const actorEl = document.getElementById("character-actor");
 const spriteEl = document.getElementById("character-sprite");
 const interactBtn = document.getElementById("interact-btn");
-const interactIconEl = document.getElementById("interact-icon");
-const interactTextEl = document.getElementById("interact-text");
+const dpadEl = document.getElementById("dpad");
 const dpadButtons = document.querySelectorAll(".dpad-btn[data-dir]");
 
 const FRAME_MS = 125;
@@ -38,6 +37,15 @@ let canActFn = () => true;
 
 let px = 0;
 let py = 0;
+
+function setControlsVisible(visible) {
+  if (dpadEl) {
+    dpadEl.classList.toggle("is-room-ready", Boolean(visible));
+  }
+  if (interactBtn) {
+    interactBtn.classList.toggle("is-room-ready", Boolean(visible));
+  }
+}
 
 function preloadAllAssets() {
   const esc = window.EscenarioModule;
@@ -93,31 +101,12 @@ function updateNearbyInteraction() {
 
   if (nearProp) {
     activeInteraction = { type: nearProp.interactType, prop: nearProp };
-    interactIconEl.textContent = "✦";
-    interactTextEl.textContent = "Minijuegos";
-    interactBtn.disabled = false;
-    interactBtn.classList.add("is-active");
-    return;
-  }
-
-  const nearDoor = (room.doors || []).find((d) => {
-    const rx = d.col * tileSize;
-    const ry = d.row * tileSize;
-    return distanceToRect(charCenterX, charCenterY, rx, ry, tileSize, tileSize) <= reach;
-  });
-
-  if (nearDoor) {
-    activeInteraction = { type: "door", door: nearDoor };
-    interactIconEl.textContent = "⤢";
-    interactTextEl.textContent = "Entrar";
     interactBtn.disabled = false;
     interactBtn.classList.add("is-active");
     return;
   }
 
   activeInteraction = null;
-  interactIconEl.textContent = "⤢";
-  interactTextEl.textContent = "Entrar";
   interactBtn.disabled = true;
   interactBtn.classList.remove("is-active");
 }
@@ -205,22 +194,6 @@ function triggerCurrentInteraction() {
       setIdlePose();
       updateNearbyInteraction();
     });
-  } else if (activeInteraction.type === "door") {
-    esc.enterRoomWithFade(
-      activeInteraction.door,
-      () => {
-        activeDirs.clear();
-        setIdlePose();
-        updateNearbyInteraction();
-      },
-      (door, finishedFade) => {
-        if (!finishedFade) {
-          placeAtCell(door.toCol, door.toRow);
-        } else {
-          updateNearbyInteraction();
-        }
-      }
-    );
   }
 }
 
@@ -354,6 +327,7 @@ window.PersonajeModule = {
   setCanActPredicate: (fn) => {
     canActFn = fn;
   },
+  setControlsVisible,
   preloadAllAssets,
   placeAtCell,
   setIdlePose,

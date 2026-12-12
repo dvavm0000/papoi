@@ -8,6 +8,7 @@
   const personaje = window.PersonajeModule;
 
   personaje.setCanActPredicate(() => intro && intro.isDone());
+  personaje.setControlsVisible(Boolean(intro && intro.isDone()));
   personaje.preloadAllAssets();
 
   cascada.buildWaterfall();
@@ -23,6 +24,7 @@
     intro.onFinish(() => {
       const roomId = escenario.getCurrentRoomId();
       const spawn = escenario.ROOMS[roomId].spawn;
+      personaje.setControlsVisible(true);
       escenario.renderRoom(roomId, true);
       personaje.placeAtCell(spawn.col, spawn.row);
       personaje.setIdlePose();
