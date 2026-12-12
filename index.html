@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Página Papoi</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Cascada de fondo -->
+  <div class="waterfall-bg" id="waterfall-bg" aria-hidden="true"></div>
+
+  <!-- Escenario de habitación (9x9), intro blanca, props/estatua, flecha y personaje -->
+  <div class="room-stage" id="room-stage" aria-hidden="true">
+    <div class="room-board" id="room-board">
+      <div class="room-grid" id="room-grid"></div>
+      <div class="room-props" id="room-props" aria-hidden="true"></div>
+      <div class="door-marker" id="door-marker">
+        <span class="door-arrow">↓</span>
+      </div>
+      <div class="character-actor" id="character-actor" data-facing="normal">
+        <img
+          class="character-sprite"
+          id="character-sprite"
+          src="sprites/movimiento/adelante0.png"
+          alt=""
+        />
+      </div>
+
+      <!-- Escena de introducción sobre fondo blanco dentro del recuadro -->
+      <div
+        class="intro-stage"
+        id="intro-stage"
+        role="button"
+        tabindex="0"
+        aria-label="Toca para continuar"
+      >
+        <img
+          class="intro-sprite"
+          id="intro-sprite"
+          src="sprites/animaciones/intro/asomarse0.png"
+          alt=""
+        />
+
+        <!-- Imagen revelada con sombra (ej. imagenes/salida0.png) -->
+        <div class="intro-reveal" id="intro-reveal" hidden>
+          <img
+            class="intro-reveal-img"
+            id="intro-reveal-img"
+            src="imagenes/salida0.png"
+            alt=""
+          />
+          <p class="intro-reveal-note" id="intro-reveal-note" hidden></p>
+        </div>
+
+        <!-- Botones de elección tras "así que, elige" -->
+        <div class="intro-choices" id="intro-choices" hidden>
+          <button type="button" class="intro-choice-btn" data-choice="1">opción 1</button>
+          <button type="button" class="intro-choice-btn" data-choice="2">opción 2</button>
+          <button type="button" class="intro-choice-btn" data-choice="3">opción 3</button>
+        </div>
+
+        <!-- División vertical de la pantalla: "sí" arriba, "no" abajo -->
+        <div class="intro-decision" id="intro-decision" hidden>
+          <button type="button" class="intro-decision-btn is-yes" data-answer="yes">sí</button>
+          <button type="button" class="intro-decision-btn is-no" data-answer="no">no</button>
+        </div>
+
+        <!-- Panel de ventajas y desventajas según "sí" o "no" -->
+        <div class="intro-pros-cons" id="intro-pros-cons" hidden>
+          <div class="pros-cons-scroll" id="pros-cons-scroll">
+            <div class="pros-cons-section">
+              <div class="pros-cons-heading">Ventajas</div>
+              <div class="pros-cons-list" id="pros-list"></div>
+            </div>
+            <div class="pros-cons-section">
+              <div class="pros-cons-heading">Desventajas</div>
+              <div class="pros-cons-list" id="cons-list"></div>
+            </div>
+          </div>
+          <div class="pros-cons-footer">
+            <button type="button" class="pros-cons-back-btn" id="pros-cons-back-btn">
+              Retroceder
+            </button>
+            <button type="button" class="pros-cons-accept-btn" id="pros-cons-accept-btn">
+              Aceptar
+            </button>
+          </div>
+        </div>
+
+        <!-- Verificación final tras "estás segura?": opciones "sí" y "no" -->
+        <div class="intro-confirm" id="intro-confirm" hidden>
+          <div class="intro-confirm-actions" id="intro-confirm-actions" hidden>
+            <button type="button" class="intro-confirm-btn is-confirm" id="confirm-yes-btn">
+              sí
+            </button>
+            <button type="button" class="intro-confirm-btn is-cancel" id="confirm-no-btn">
+              no
+            </button>
+          </div>
+        </div>
+
+        <!-- Contenedor del minijuego dentro del escenario -->
+        <div class="intro-minigame" id="intro-minigame" hidden>
+          <div class="minigame-hud">
+            <span>Puntos: <strong id="paddle-score">0</strong> / 10</span>
+            <span class="minigame-hint" id="paddle-hint">Mantén el dedo para mover la barra</span>
+          </div>
+          <canvas class="paddle-canvas" id="paddle-canvas"></canvas>
+        </div>
+
+        <!-- Opciones tras el bug de los 9 puntos -->
+        <div class="intro-bug-actions" id="intro-bug-actions" hidden>
+          <button type="button" class="bug-action-btn is-yes" id="bug-go-yes-btn">
+            volver atrás y decir que sí
+          </button>
+          <button type="button" class="bug-action-btn is-stuck" id="bug-stay-stuck-btn">
+            quedar atascada
+          </button>
+        </div>
+
+        <!-- Bloque de diálogo con animación hablarEncima junto al texto -->
+        <div class="intro-dialogue-wrap" id="intro-dialogue-wrap">
+          <div class="intro-dialogue" id="intro-dialogue" aria-live="polite">
+            <img
+              class="intro-above-sprite"
+              id="intro-above-sprite"
+              src="sprites/animaciones/intro/hablarEncima0.png"
+              alt=""
+            />
+            <span class="intro-dialogue-text" id="intro-dialogue-text"></span>
+            <span class="intro-dialogue-next" id="intro-dialogue-next" aria-hidden="true">▾</span>
+          </div>
+        </div>
+
+        <p class="intro-prompt" id="intro-prompt">toca la pantalla para empezar</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenido principal -->
+  <main class="content">
+    <h1>Página Papoi</h1>
+    <p id="room-label">Sala 1 · Suelo 0 y 1 (9×9)</p>
+  </main>
+
+  <!-- Botón de interacción (Android) -->
+  <button
+    type="button"
+    class="interact-btn"
+    id="interact-btn"
+    aria-label="Interactuar"
+    disabled
+  >
+    <span class="interact-icon" id="interact-icon">⤢</span>
+    <span class="interact-text" id="interact-text">Entrar</span>
+  </button>
+
+  <!-- Cruz de movimiento táctil para Android -->
+  <nav class="dpad" id="dpad" aria-label="Controles de movimiento">
+    <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Arriba">▲</button>
+    <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Izquierda">◀</button>
+    <div class="dpad-center" aria-hidden="true"></div>
+    <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Derecha">▶</button>
+    <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Abajo">▼</button>
+  </nav>
+
+  <!-- Menú negro semitransparente de minijuegos -->
+  <div
+    class="minigame-modal"
+    id="minigame-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Menú de minijuegos"
+    hidden
+  >
+    <div class="minigame-panel">
+      <button
+        type="button"
+        class="minigame-close"
+        id="minigame-close"
+        aria-label="Cerrar menú"
+      >
+        ✕
+      </button>
+      <div class="minigame-slots" id="minigame-slots">
+        <!-- Aquí se agregarán los minijuegos en el futuro -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Capa de desvanecimiento entre habitaciones -->
+  <div class="room-fade" id="room-fade" aria-hidden="true"></div>
+
+  <script src="js/cascada.js"></script>
+  <script src="js/escenario.js"></script>
+  <script src="js/minijuegos.js"></script>
+  <script src="js/intro.js"></script>
+  <script src="js/personaje.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

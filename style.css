@@ -1,0 +1,923 @@
+:root {
+  /* Celeste claro-pastel */
+  --bg-sky: #dff3fc;
+  --bg-sky-soft: #cdebfa;
+  --tile-size: 20px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, var(--bg-sky) 0%, var(--bg-sky-soft) 100%);
+  font-family: system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Cascada de fondo */
+.waterfall-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.waterfall-bg .waterfall-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: auto;
+  opacity: 0.28;
+  filter: saturate(0.85);
+  will-change: transform;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  from {
+    transform: translate3d(var(--x), var(--y0), 0) rotate(var(--r0));
+  }
+  to {
+    transform: translate3d(var(--x), var(--y1), 0) rotate(var(--r1));
+  }
+}
+
+/* Escenario de habitación (9x9), decoraciones y personaje */
+.room-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 5.2rem 10px 8.8rem;
+}
+
+.room-board {
+  position: relative;
+  width: calc(var(--tile-size) * 9);
+  height: calc(var(--tile-size) * 9);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(24, 66, 94, 0.14);
+  border: 2px solid rgba(25, 68, 96, 0.22);
+  background: #ffffff;
+}
+
+.room-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(9, var(--tile-size));
+  grid-template-rows: repeat(9, var(--tile-size));
+}
+
+.room-cell {
+  width: var(--tile-size);
+  height: var(--tile-size);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: translate3d(0, calc(var(--tile-size) * 0.65), 0);
+  transition: opacity 180ms ease-out, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.room-cell.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.room-cell.is-door {
+  box-shadow: inset 0 0 0 2px rgba(255, 248, 175, 0.92);
+  background-color: rgba(255, 238, 130, 0.32);
+}
+
+/* Decoraciones y estatua sobre el suelo */
+.room-props {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.prop-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--tile-size) * var(--bw, 1));
+  height: calc(var(--tile-size) * var(--bh, 1));
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  transform: translate3d(var(--bx, 0px), var(--by, 0px), 0);
+}
+
+/* Flecha indicadora de puerta */
+.door-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0);
+  z-index: 3;
+}
+
+.door-marker.is-visible {
+  display: flex;
+}
+
+.door-arrow {
+  font-size: calc(var(--tile-size) * 0.85);
+  line-height: 1;
+  color: #123852;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.95);
+  animation: bounceArrow 900ms ease-in-out infinite;
+}
+
+@keyframes bounceArrow {
+  0%, 100% {
+    transform: translateY(-3px);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* Personaje */
+.character-actor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--actor-size, 28px);
+  height: var(--actor-size, 28px);
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  will-change: transform;
+  z-index: 4;
+}
+
+.character-sprite {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform: scaleX(1);
+}
+
+.character-actor[data-facing="right"] .character-sprite {
+  transform: scaleX(-1);
+}
+
+/* Escena de introducción sobre fondo blanco dentro del recuadro */
+.intro-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.6rem;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  opacity: 1;
+  transition: opacity 320ms ease, background-color 240ms ease;
+}
+
+.intro-stage[data-step="idle"] {
+  justify-content: center;
+}
+
+.intro-stage.is-tint-yes {
+  background: #d8f5e3;
+}
+
+.intro-stage.is-tint-no {
+  background: #fadadd;
+}
+
+.intro-stage.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-sprite {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%) scale(0.96);
+  width: 56%;
+  height: 56%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.intro-sprite.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Imagen revelada con sombra destacada */
+.intro-reveal {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72%;
+  max-height: 58%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.intro-reveal[hidden] {
+  display: none;
+}
+
+.intro-reveal-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(15, 36, 54, 0.36), 0 3px 8px rgba(15, 36, 54, 0.22);
+  filter: drop-shadow(0 8px 14px rgba(15, 36, 54, 0.28));
+}
+
+.intro-reveal-note {
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(235, 245, 252, 0.95);
+  color: #133852;
+  font-size: clamp(0.75rem, 2.9vw, 0.88rem);
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(19, 56, 82, 0.2);
+}
+
+.intro-reveal-note[hidden] {
+  display: none;
+}
+
+/* Botones de elección tras "así que, elige" */
+.intro-choices {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+
+.intro-choices[hidden] {
+  display: none;
+}
+
+.intro-choice-btn {
+  padding: 0.32rem 0.6rem;
+  border-radius: 8px;
+  border: 1.5px solid #133852;
+  background: #ffffff;
+  color: #133852;
+  font-size: clamp(0.72rem, 2.8vw, 0.84rem);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(19, 56, 82, 0.18);
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.intro-choice-btn:active {
+  transform: scale(0.95);
+  background: #fff4a8;
+}
+
+/* División vertical de la pantalla: "sí" arriba, "no" abajo */
+.intro-decision {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.intro-decision[hidden] {
+  display: none;
+}
+
+.intro-decision-btn {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  border: 2px solid #133852;
+  font-size: clamp(1rem, 4.5vw, 1.35rem);
+  font-weight: 800;
+  text-transform: lowercase;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(19, 56, 82, 0.16);
+  transition: transform 0.1s ease, filter 0.14s ease;
+}
+
+.intro-decision-btn.is-yes {
+  background: #c8f3d8;
+  color: #114728;
+  border-color: #1d6b3e;
+}
+
+.intro-decision-btn.is-no {
+  background: #f9cfd4;
+  color: #5a151e;
+  border-color: #8c2230;
+}
+
+.intro-decision-btn:active {
+  transform: scale(0.96);
+  filter: brightness(0.96);
+}
+
+/* Panel de botones de ventajas y desventajas */
+.intro-pros-cons {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.intro-pros-cons[hidden] {
+  display: none;
+}
+
+.pros-cons-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pros-cons-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pros-cons-heading {
+  font-size: clamp(0.68rem, 2.5vw, 0.78rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #133852;
+  padding: 0.1rem 0.25rem;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 5px;
+  display: inline-block;
+  align-self: flex-start;
+}
+
+.pros-cons-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.pros-cons-btn {
+  padding: 0.28rem 0.48rem;
+  border-radius: 7px;
+  border: 1.5px solid #133852;
+  background: rgba(255, 255, 255, 0.94);
+  color: #133852;
+  font-size: clamp(0.66rem, 2.4vw, 0.76rem);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(19, 56, 82, 0.14);
+  transition: transform 0.09s ease, background-color 0.12s ease;
+}
+
+.pros-cons-btn.is-pro {
+  border-color: #1d6b3e;
+  background: #effcf4;
+  color: #114728;
+}
+
+.pros-cons-btn.is-con {
+  border-color: #8c2230;
+  background: #fff3f4;
+  color: #5a151e;
+}
+
+.pros-cons-btn.is-active,
+.pros-cons-btn:active {
+  transform: scale(0.96);
+  background: #fff4a8;
+  color: #2b1f00;
+  border-color: #7a5806;
+}
+
+.pros-cons-footer {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  padding-top: 0.15rem;
+}
+
+.pros-cons-back-btn,
+.pros-cons-accept-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  border: 1.5px solid #133852;
+  font-size: clamp(0.7rem, 2.6vw, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(19, 56, 82, 0.2);
+}
+
+.pros-cons-back-btn {
+  background: rgba(255, 255, 255, 0.94);
+  color: #133852;
+}
+
+.pros-cons-accept-btn {
+  background: #133852;
+  color: #ffffff;
+}
+
+.pros-cons-back-btn:active,
+.pros-cons-accept-btn:active {
+  transform: scale(0.96);
+}
+
+/* Verificación final ("estás segura?") */
+.intro-confirm {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.35rem;
+}
+
+.intro-confirm[hidden] {
+  display: none;
+}
+
+.intro-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.intro-confirm-actions[hidden] {
+  display: none;
+}
+
+.intro-confirm-btn {
+  padding: 0.42rem 0.8rem;
+  border-radius: 9px;
+  border: 1.5px solid #133852;
+  font-size: clamp(0.74rem, 2.8vw, 0.86rem);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(19, 56, 82, 0.2);
+}
+
+.intro-confirm-btn.is-confirm {
+  background: #1d6b3e;
+  border-color: #114728;
+  color: #ffffff;
+}
+
+.intro-confirm-btn.is-cancel {
+  background: rgba(255, 255, 255, 0.95);
+  color: #133852;
+}
+
+.intro-confirm-btn:active {
+  transform: scale(0.95);
+}
+
+/* Minijuego de barra y pelota */
+.intro-minigame {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
+  touch-action: none;
+}
+
+.intro-minigame[hidden] {
+  display: none;
+}
+
+.minigame-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.24rem 0.45rem;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #133852;
+  font-size: clamp(0.66rem, 2.4vw, 0.76rem);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(19, 56, 82, 0.12);
+}
+
+.minigame-hint {
+  font-weight: 600;
+  opacity: 0.85;
+  text-align: right;
+}
+
+.paddle-canvas {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: block;
+  border-radius: 8px;
+  border: 1.5px solid rgba(19, 56, 82, 0.28);
+  background: rgba(255, 255, 255, 0.72);
+  touch-action: none;
+}
+
+/* Acciones tras el bug de los 9 puntos */
+.intro-bug-actions {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.intro-bug-actions[hidden] {
+  display: none;
+}
+
+.bug-action-btn {
+  width: 100%;
+  max-width: 260px;
+  padding: 0.38rem 0.65rem;
+  border-radius: 8px;
+  border: 1.5px solid #133852;
+  font-size: clamp(0.7rem, 2.6vw, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(19, 56, 82, 0.18);
+}
+
+.bug-action-btn.is-yes {
+  background: #c8f3d8;
+  border-color: #1d6b3e;
+  color: #114728;
+}
+
+.bug-action-btn.is-stuck {
+  background: rgba(255, 255, 255, 0.92);
+  color: #5a151e;
+  border-color: #8c2230;
+}
+
+.bug-action-btn:active {
+  transform: scale(0.96);
+}
+
+/* Contenedor de cuadro de diálogo con animación hablarEncima a la izquierda */
+.intro-dialogue-wrap {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Caja de diálogo tipo typewriter dentro del recuadro */
+.intro-dialogue {
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.38rem 0.58rem;
+  border-radius: 8px;
+  background: rgba(19, 56, 82, 0.92);
+  color: #ffffff;
+  border: 1px solid rgba(19, 56, 82, 0.25);
+  box-shadow: 0 3px 10px rgba(19, 56, 82, 0.2);
+}
+
+.intro-dialogue.is-visible {
+  display: flex;
+}
+
+.intro-above-sprite {
+  flex: 0 0 auto;
+  width: auto;
+  height: calc(var(--tile-size) * 1.35);
+  max-height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: none;
+}
+
+.intro-above-sprite.is-visible {
+  display: block;
+}
+
+.intro-dialogue-text {
+  flex: 1;
+  font-size: clamp(0.74rem, 2.9vw, 0.88rem);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  min-height: 1.2em;
+}
+
+.intro-dialogue-next {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: #fff4a8;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  animation: bounceArrow 800ms ease-in-out infinite;
+}
+
+.intro-dialogue-next.is-waiting {
+  opacity: 1;
+}
+
+.intro-prompt {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.85rem;
+  z-index: 3;
+  font-size: clamp(0.84rem, 3.4vw, 1rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: #133852;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(19, 56, 82, 0.22);
+  animation: floatPrompt 2.2s ease-in-out infinite;
+  transition: opacity 180ms ease;
+}
+
+.intro-stage[data-step="idle"] .intro-prompt {
+  position: static;
+}
+
+.intro-prompt.is-hidden {
+  opacity: 0;
+}
+
+@keyframes floatPrompt {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Contenido principal */
+.content {
+  position: relative;
+  z-index: 2;
+  padding: 1.15rem 1.25rem;
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+  pointer-events: none;
+}
+
+.content h1 {
+  font-size: 1.35rem;
+  color: #143952;
+}
+
+.content p {
+  margin-top: 0.2rem;
+  font-size: 0.88rem;
+  color: #255373;
+}
+
+/* Botón de interacción */
+.interact-btn {
+  position: fixed;
+  left: 18px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  z-index: 4;
+  min-width: 84px;
+  height: 64px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(25, 68, 96, 0.25);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(6px);
+  color: #18425e;
+  font-weight: 600;
+  font-size: 0.92rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  opacity: 0.45;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 3px 10px rgba(24, 66, 94, 0.12);
+  transition: transform 0.1s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.interact-btn.is-active {
+  opacity: 1;
+  background: #fff4a8;
+  border-color: rgba(130, 95, 10, 0.4);
+  color: #3d2c00;
+}
+
+.interact-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.interact-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Cruz de movimiento para Android */
+.dpad {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(3, 54px);
+  grid-template-rows: repeat(3, 54px);
+  gap: 6px;
+  user-select: none;
+  touch-action: none;
+}
+
+.dpad-btn {
+  width: 54px;
+  height: 54px;
+  border: 1.5px solid rgba(25, 68, 96, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(6px);
+  color: #18425e;
+  font-size: 1.15rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(24, 66, 94, 0.12);
+  transition: transform 0.08s ease, background-color 0.08s ease;
+}
+
+.dpad-btn:active,
+.dpad-btn.is-pressed {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.dpad-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.dpad-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px dashed rgba(25, 68, 96, 0.16);
+}
+
+.dpad-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.dpad-down {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+/* Menú negro semitransparente de minijuegos */
+.minigame-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(4px);
+}
+
+.minigame-modal[hidden] {
+  display: none;
+}
+
+.minigame-panel {
+  position: relative;
+  width: min(92vw, 380px);
+  min-height: 240px;
+  padding: 2.75rem 1.25rem 1.5rem;
+  border-radius: 18px;
+  background: rgba(14, 16, 20, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.minigame-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f7fa;
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.minigame-close:active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.minigame-slots {
+  width: 100%;
+  min-height: 160px;
+}
+
+/* Desvanecimiento entre habitaciones */
+.room-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #102636;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.room-fade.is-fading {
+  opacity: 1;
+  pointer-events: auto;
+}
