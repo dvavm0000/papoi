@@ -16,9 +16,6 @@
     <div class="room-board" id="room-board">
       <div class="room-grid" id="room-grid"></div>
       <div class="room-props" id="room-props" aria-hidden="true"></div>
-      <div class="door-marker" id="door-marker">
-        <span class="door-arrow">↓</span>
-      </div>
       <div class="character-actor" id="character-actor" data-facing="normal">
         <img
           class="character-sprite"
@@ -104,7 +101,7 @@
         <!-- Contenedor del minijuego dentro del escenario -->
         <div class="intro-minigame" id="intro-minigame" hidden>
           <div class="minigame-hud">
-            <span>Puntos: <strong id="paddle-score">0</strong> / 10</span>
+            <span>Puntos: <strong id="paddle-score">0</strong><span id="paddle-target"> / 10</span></span>
             <span class="minigame-hint" id="paddle-hint">Mantén el dedo para mover la barra</span>
           </div>
           <canvas class="paddle-canvas" id="paddle-canvas"></canvas>
@@ -118,6 +115,18 @@
           <button type="button" class="bug-action-btn is-stuck" id="bug-stay-stuck-btn">
             quedar atascada
           </button>
+        </div>
+
+        <!-- Tras quedar atascada: volver a decir que sí (aceptar) o rechazar -->
+        <div class="intro-stuck-actions" id="intro-stuck-actions" hidden>
+          <button type="button" class="stuck-btn is-accept" id="stuck-accept-btn">
+            aceptar
+          </button>
+          <div class="stuck-reject-slot" id="stuck-reject-slot">
+            <button type="button" class="stuck-btn is-reject" id="stuck-reject-btn">
+              rechazar
+            </button>
+          </div>
         </div>
 
         <!-- Bloque de diálogo con animación hablarEncima junto al texto -->
@@ -142,7 +151,6 @@
   <!-- Contenido principal -->
   <main class="content">
     <h1>Página Papoi</h1>
-    <p id="room-label">Sala 1 · Suelo 0 y 1 (9×9)</p>
   </main>
 
   <!-- Botón de interacción (Android) -->
@@ -153,8 +161,8 @@
     aria-label="Interactuar"
     disabled
   >
-    <span class="interact-icon" id="interact-icon">⤢</span>
-    <span class="interact-text" id="interact-text">Entrar</span>
+    <span class="interact-icon" aria-hidden="true">✦</span>
+    <span class="interact-text">Interactuar</span>
   </button>
 
   <!-- Cruz de movimiento táctil para Android -->
@@ -185,13 +193,18 @@
         ✕
       </button>
       <div class="minigame-slots" id="minigame-slots">
-        <!-- Aquí se agregarán los minijuegos en el futuro -->
+        <button type="button" class="minigame-slot-btn" id="slot-paddle">
+          <span class="slot-title">Barra y pelota</span>
+          <span class="slot-desc">Rebota la pelota. ¡Cada toque la acelera!</span>
+        </button>
+        <!-- Aquí se agregarán más minijuegos en el futuro -->
+      </div>
+      <div class="minigame-play" id="minigame-play" hidden>
+        <button type="button" class="minigame-back" id="minigame-back">‹ Minijuegos</button>
+        <div class="minigame-play-host" id="minigame-play-host"></div>
       </div>
     </div>
   </div>
-
-  <!-- Capa de desvanecimiento entre habitaciones -->
-  <div class="room-fade" id="room-fade" aria-hidden="true"></div>
 
   <script src="js/cascada.js"></script>
   <script src="js/escenario.js"></script>

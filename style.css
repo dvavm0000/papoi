@@ -33,6 +33,7 @@ body {
   position: absolute;
   top: 0;
   left: 0;
+  display: block;
   height: auto;
   opacity: 0.28;
   filter: saturate(0.85);
@@ -42,10 +43,10 @@ body {
 
 @keyframes fall {
   from {
-    transform: translate3d(var(--x), var(--y0), 0) rotate(var(--r0));
+    transform: translate3d(var(--x, 0px), var(--y0, -120px), 0) rotate(var(--r0, 0deg));
   }
   to {
-    transform: translate3d(var(--x), var(--y1), 0) rotate(var(--r1));
+    transform: translate3d(var(--x, 0px), var(--y1, 100vh), 0) rotate(var(--r1, 15deg));
   }
 }
 
@@ -94,11 +95,6 @@ body {
   transform: translate3d(0, 0, 0);
 }
 
-.room-cell.is-door {
-  box-shadow: inset 0 0 0 2px rgba(255, 248, 175, 0.92);
-  background-color: rgba(255, 238, 130, 0.32);
-}
-
 /* Decoraciones y estatua sobre el suelo */
 .room-props {
   position: absolute;
@@ -116,41 +112,6 @@ body {
   background-size: 100% 100%;
   background-repeat: no-repeat;
   transform: translate3d(var(--bx, 0px), var(--by, 0px), 0);
-}
-
-/* Flecha indicadora de puerta */
-.door-marker {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--tile-size);
-  height: var(--tile-size);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0);
-  z-index: 3;
-}
-
-.door-marker.is-visible {
-  display: flex;
-}
-
-.door-arrow {
-  font-size: calc(var(--tile-size) * 0.85);
-  line-height: 1;
-  color: #123852;
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.95);
-  animation: bounceArrow 900ms ease-in-out infinite;
-}
-
-@keyframes bounceArrow {
-  0%, 100% {
-    transform: translateY(-3px);
-  }
-  50% {
-    transform: translateY(3px);
-  }
 }
 
 /* Personaje */
@@ -361,8 +322,9 @@ body {
   position: relative;
   z-index: 4;
   width: 100%;
-  flex: 1;
-  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 110px;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -623,6 +585,71 @@ body {
   transform: scale(0.96);
 }
 
+/* Aceptar / rechazar tras quedar atascada */
+.intro-stuck-actions {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.intro-stuck-actions[hidden] {
+  display: none;
+}
+
+.stuck-reject-slot {
+  flex: 1;
+  display: flex;
+}
+
+.stuck-reject-slot[hidden] {
+  display: none;
+}
+
+.stuck-btn {
+  flex: 1;
+  width: 100%;
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  border: 1.5px solid #133852;
+  font-size: clamp(0.7rem, 2.6vw, 0.82rem);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(19, 56, 82, 0.18);
+  touch-action: none;
+}
+
+.stuck-btn[hidden] {
+  display: none;
+}
+
+.stuck-btn.is-accept {
+  background: #c8f3d8;
+  border-color: #1d6b3e;
+  color: #114728;
+}
+
+.stuck-btn.is-reject {
+  background: rgba(255, 255, 255, 0.92);
+  color: #5a151e;
+  border-color: #8c2230;
+}
+
+/* "rechazar" huyendo por la pantalla: se posiciona con transform desde JS */
+.stuck-btn.is-roaming {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  flex: none;
+  margin: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
 /* Contenedor de cuadro de diálogo con animación hablarEncima a la izquierda */
 .intro-dialogue-wrap {
   position: relative;
@@ -737,16 +764,11 @@ body {
   color: #143952;
 }
 
-.content p {
-  margin-top: 0.2rem;
-  font-size: 0.88rem;
-  color: #255373;
-}
-
-/* Botón de interacción */
+/* Botón de interacción (a la derecha, visible solo en sala) */
 .interact-btn {
   position: fixed;
-  left: 18px;
+  right: 18px;
+  left: auto;
   bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   z-index: 4;
   min-width: 84px;
@@ -759,7 +781,7 @@ body {
   color: #18425e;
   font-weight: 600;
   font-size: 0.92rem;
-  display: flex;
+  display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -770,6 +792,10 @@ body {
   touch-action: none;
   box-shadow: 0 3px 10px rgba(24, 66, 94, 0.12);
   transition: transform 0.1s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.interact-btn.is-room-ready {
+  display: flex;
 }
 
 .interact-btn.is-active {
@@ -788,18 +814,23 @@ body {
   line-height: 1;
 }
 
-/* Cruz de movimiento para Android */
+/* Cruz de movimiento para Android (a la izquierda, visible solo en sala) */
 .dpad {
   position: fixed;
-  right: 18px;
+  left: 18px;
+  right: auto;
   bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   z-index: 4;
-  display: grid;
+  display: none;
   grid-template-columns: repeat(3, 54px);
   grid-template-rows: repeat(3, 54px);
   gap: 6px;
   user-select: none;
   touch-action: none;
+}
+
+.dpad.is-room-ready {
+  display: grid;
 }
 
 .dpad-btn {
@@ -904,20 +935,78 @@ body {
 .minigame-slots {
   width: 100%;
   min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
 }
 
-/* Desvanecimiento entre habitaciones */
-.room-fade {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: #102636;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 240ms ease;
+.minigame-slots[hidden] {
+  display: none;
 }
 
-.room-fade.is-fading {
-  opacity: 1;
-  pointer-events: auto;
+.minigame-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f7fa;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.minigame-slot-btn:active {
+  transform: scale(0.98);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.slot-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.slot-desc {
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+
+/* Minijuego jugable dentro del menú */
+.minigame-play {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  height: min(58vh, 400px);
+}
+
+.minigame-play[hidden] {
+  display: none;
+}
+
+.minigame-back {
+  align-self: flex-start;
+  padding: 0.3rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f7fa;
+  font-size: 0.82rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.minigame-play-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.minigame-play-host .intro-minigame {
+  margin-bottom: 0;
 }
